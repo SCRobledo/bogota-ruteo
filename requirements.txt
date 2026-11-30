@@ -1,0 +1,9 @@
+# El modelo, los algoritmos y la estadística corren sobre la biblioteca
+# estándar de Python: no hay dependencias para reproducir el experimento.
+#
+#     python src/experimento.py
+#
+# Estos paquetes solo hacen falta para las pruebas y las figuras.
+
+pytest>=8.0
+matplotlib>=3.8
