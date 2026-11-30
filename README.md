@@ -272,9 +272,11 @@ imposible si el óptimo está bien calculado.
 | [IDECA](https://www.ideca.gov.co/) — UAESP | 11.167 contenedores: ubicación, capacidad, tipo | CC BY-SA 4.0 |
 | SRTM | Altitud por coordenada, resolución ~30 m | Dominio público |
 
-De los 11.167 contenedores del registro, 2.018 tienen altitud en la caché local y
-1.118 quedan tras excluir los de material aprovechable, que recoge un operador
-distinto con otra flota y otro destino.
+De los 11.167 contenedores del registro, 2.018 tienen altitud en la caché local.
+Tras excluir los de material aprovechable —que recoge un operador distinto, con
+otra flota y otro destino— quedan 1.118 en las seis localidades analizadas. De
+esos, **1.116 entran en el experimento**: dos quedaron sueltos en grupos de menos
+de seis paradas, que no representan una microruta real y se descartan.
 
 ---
 
