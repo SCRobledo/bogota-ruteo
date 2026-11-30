@@ -278,6 +278,32 @@ def test_la_distancia_de_la_ruta_coincide_con_la_suma_de_sus_tramos():
     assert evaluar_ruta(paradas, deposito).distancia_km == pytest.approx(manual)
 
 
+def test_con_el_deposito_arriba_conviene_terminar_la_ruta_alto():
+    """Fija la estrategia correcta para la geografía de Bogotá.
+
+    La intuición común —recoger primero los contenedores altos y bajar
+    cargado— vale cuando el depósito está abajo. Con el relleno en la cima,
+    se invierte: conviene terminar lo más alto posible, porque el ascenso
+    final al relleno es el único tramo que se recorre con la carga completa.
+
+    Terminar abajo obliga a subir los 240 m enteros con el camión lleno;
+    terminar arriba deja solo 140 m de ese ascenso caro.
+
+    El experimento lo confirma sobre datos reales: en 27 de 36 microrutas la
+    ruta óptima en combustible termina más alto que la óptima en distancia.
+    """
+    relleno = Punto(lat=4.4917, lon=-74.1472, alt_m=2840.0)
+    bajo = Punto(lat=4.57, lon=-74.15, alt_m=2600.0, capacidad_l=2400.0)
+    alto = Punto(lat=4.58, lon=-74.15, alt_m=2700.0, capacidad_l=2400.0)
+
+    termina_arriba = evaluar_ruta([bajo, alto], relleno)
+    termina_abajo = evaluar_ruta([alto, bajo], relleno)
+
+    assert termina_arriba.distancia_km == pytest.approx(
+        termina_abajo.distancia_km, rel=1e-9), "el ejemplo exige igual distancia"
+    assert termina_arriba.litros < termina_abajo.litros
+
+
 def test_el_camion_asciende_cargado_hacia_dona_juana():
     """Comprobación del caso real, que contradice la intuición inicial.
 

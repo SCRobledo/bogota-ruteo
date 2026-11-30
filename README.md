@@ -25,23 +25,48 @@ proporcional a la masa que lleva encima en ese momento:
 W_gravedad = m · g · Δh
 ```
 
-De modo que recoger primero los contenedores altos y bajar cargado cuesta menos
-que recorrer la misma ruta al revés. **La distancia es idéntica; el consumo no.**
-Esa asimetría es lo que un optimizador de distancia no puede ver.
+Como la masa cambia a lo largo del recorrido, dos órdenes distintos de las mismas
+paradas pagan precios distintos por las mismas cuestas. **La distancia es
+idéntica; el consumo no.** Esa asimetría es lo que un optimizador de distancia no
+puede ver.
 
 Las bajadas no devuelven nada: un camión diésel disipa en los frenos la energía
 potencial que pierde. Por eso el modelo solo contabiliza ascensos.
 
-En Bogotá el efecto se amplifica por un hecho geográfico: el relleno sanitario
-Doña Juana está a 2.840 m, por encima del **99,6 %** de los contenedores. El
-tramo final —el único que el camión recorre con la carga completa— es casi
-siempre de ascenso.
+En Bogotá hay además un hecho geográfico que decide la forma de la solución: el
+relleno sanitario Doña Juana está a 2.840 m, por encima del **99,6 %** de los
+contenedores. El tramo final —el único que el camión recorre con la carga
+completa— es casi siempre de ascenso.
 
 ![Topografía](resultados/figuras/04-topografia.png)
 
+### Qué estrategia descubre el optimizador
+
+Con el depósito arriba, la regla no es la intuitiva. Un ejemplo mínimo, dos
+contenedores de 2.400 L, uno a 2.600 m y otro a 2.700 m:
+
+| Orden | Distancia | Combustible |
+|---|---|---|
+| Bajo → alto (termina **arriba**) | 26,524 km | **4,3763 L** |
+| Alto → bajo (termina **abajo**) | 26,524 km | 4,3956 L |
+
+Misma distancia, 0,44 % de diferencia. Terminar arriba gana porque deja el
+ascenso final al relleno lo más corto posible, y ese tramo es el único que se
+recorre con la carga completa. Terminar abajo obliga a subir los 240 m enteros
+con el camión lleno.
+
+Los resultados lo confirman: **en 27 de las 36 microrutas la ruta óptima en
+combustible termina más alto que la óptima en distancia**, en promedio 5,6 m
+por encima.
+
+Esto invierte la intuición de "recoger primero los altos y bajar cargado", que
+es la regla correcta cuando el depósito está *abajo* —un puerto, una planta en
+el valle—. Con el relleno en la cima, la estrategia se da vuelta.
+
 > Esto contradice la hipótesis con la que empezó el proyecto. Supusimos que los
 > camiones *bajaban* cargados hacia el relleno. Los datos de elevación dijeron lo
-> contrario y el modelo se corrigió.
+> contrario, y tanto el modelo como la interpretación del resultado se
+> corrigieron.
 
 ---
 
@@ -188,7 +213,7 @@ descargar nada.
 git clone <este-repositorio>
 cd bogota-ruteo
 
-python -m pytest tests/ -v        # 99 pruebas
+python -m pytest tests/ -v        # 100 pruebas
 python src/experimento.py         # ~7 minutos, escribe resultados/experimento.json
 python src/figuras.py             # regenera las cuatro figuras
 ```
@@ -211,7 +236,7 @@ src/
   experimento.py   El experimento completo
   figuras.py       Las cuatro figuras
 
-tests/             99 pruebas
+tests/             100 pruebas
 datos/             Contenerización (IDECA/UAESP) y altitudes (SRTM)
 resultados/        experimento.json y figuras/
 ```
@@ -250,6 +275,24 @@ imposible si el óptimo está bien calculado.
 De los 11.167 contenedores del registro, 2.018 tienen altitud en la caché local y
 1.118 quedan tras excluir los de material aprovechable, que recoge un operador
 distinto con otra flota y otro destino.
+
+---
+
+## Sobre la autoría
+
+Este proyecto se desarrolló con asistencia de IA, y los commits lo declaran.
+
+**Lo que puse yo:** el problema y por qué importa, el conocimiento del contexto
+—que Doña Juana está por encima de la ciudad, que la recolección es nocturna,
+que los operadores reales son cinco concesionarios y no la Alcaldía—, la
+búsqueda y validación de los datos públicos, y las decisiones sobre qué se podía
+afirmar y qué no.
+
+**Lo que la herramienta aceleró:** escribir el código, las pruebas y esta
+documentación.
+
+Lo declaro porque este trabajo trata justamente de no reportar más de lo que los
+datos sostienen. Ocultar cómo se construyó sería incoherente con eso.
 
 ---
 
