@@ -11,6 +11,9 @@ promedio esconde lo importante: en el tercio de microrutas con mayor desnivel el
 ahorro es del **4,08 %**, y en el tercio más plano, del **0,63 %**. Una diferencia
 de 6,5 veces, predecible de antemano.
 
+**[Ver las 36 microrutas en el mapa →](https://scrobledo.github.io/bogota-ruteo/)**
+Cada una, con las dos rutas dibujadas y el perfil de altitud de sus paradas.
+
 ![Ahorro por microruta](resultados/figuras/01-ahorro-por-microruta.png)
 
 ---
@@ -216,6 +219,7 @@ cd bogota-ruteo
 python -m pytest tests/ -v        # 100 pruebas
 python src/experimento.py         # ~7 minutos, escribe resultados/experimento.json
 python src/figuras.py             # regenera las cuatro figuras
+python src/exportar_demo.py       # regenera los datos del demo web
 ```
 
 Todos los algoritmos estocásticos tienen la semilla fija. **Dos corridas producen
@@ -235,10 +239,12 @@ src/
   estadistica.py   IC, prueba de signos, bootstrap, Pearson, Spearman
   experimento.py   El experimento completo
   figuras.py       Las cuatro figuras
+  exportar_demo.py Vuelca los resultados al formato del demo web
 
 tests/             100 pruebas
 datos/             Contenerización (IDECA/UAESP) y altitudes (SRTM)
 resultados/        experimento.json y figuras/
+docs/              El demo web que publica GitHub Pages
 ```
 
 ### Sobre los algoritmos

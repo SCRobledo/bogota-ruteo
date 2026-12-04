@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mismo recorrido, dos órdenes — ruteo de recolección en Bogotá</title>
+<meta name="description" content="Demostración interactiva: reordenar las paradas de un camión recolector por consumo de combustible, en vez de por distancia, sobre 36 microrutas reconstruidas con contenedores reales de Bogotá.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,300;0,400;0,600;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --papel:#eaeef1;
+  --panel:#f6f8f9;
+  --tinta:#16222e;
+  --tinta-media:#4d5d6b;
+  --tinta-suave:#76848f;
+  --linea:#c6d0d8;
+  --linea-tenue:#d8e0e6;
+
+  --ruta-distancia:#5c6b78;
+  --ruta-combustible:#d6511f;
+  --relleno:#16222e;
+
+  --e1:#d6e5f6; --e2:#aac8ea; --e3:#7ea9db; --e4:#538bca;
+  --e5:#336ead; --e6:#1d5189; --e7:#0f3764;
+
+  --sombra:0 1px 2px rgba(22,34,46,.06), 0 8px 24px rgba(22,34,46,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --papel:#0f1821;
+    --panel:#17222c;
+    --tinta:#e6edf2;
+    --tinta-media:#a3b3c0;
+    --tinta-suave:#7d8d9a;
+    --linea:#2b3a47;
+    --linea-tenue:#223040;
+
+    --ruta-distancia:#8fa2b1;
+    --ruta-combustible:#ff7a45;
+    --relleno:#e6edf2;
+
+    --e1:#1b3350; --e2:#234a74; --e3:#2d5f99; --e4:#3c78b8;
+    --e5:#5a95d0; --e6:#84b4e3; --e7:#b6d5f3;
+
+    --sombra:0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+  }
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  background:var(--papel);
+  color:var(--tinta);
+  font-family:'Public Sans', system-ui, -apple-system, sans-serif;
+  font-weight:400;
+  line-height:1.55;
+  font-feature-settings:"tnum" 1;
+}
+.envoltura{max-width:1140px;margin:0 auto;padding:0 16px}
+
+/* ---------- encabezado ---------- */
+header{padding:56px 0 28px}
+h1{
+  font-size:clamp(1.9rem, 1.2rem + 2.6vw, 3.1rem);
+  font-weight:800;
+  letter-spacing:-.025em;
+  line-height:1.08;
+  margin:0 0 14px;
+  max-width:19ch;
+}
+.entrada{
+  font-size:clamp(1rem,.95rem + .25vw,1.12rem);
+  color:var(--tinta-media);
+  max-width:62ch;
+  margin:0;
+  font-weight:300;
+}
+.entrada b{font-weight:600;color:var(--tinta)}
+
+/* ---------- lámina principal ---------- */
+.lamina{
+  display:grid;
+  grid-template-columns:1.15fr .85fr;
+  gap:1px;
+  background:var(--linea);
+  border:1px solid var(--linea);
+  border-radius:3px;
+  overflow:hidden;
+  box-shadow:var(--sombra);
+  margin-top:30px;
+}
+.mapa-caja, .lectura{background:var(--panel)}
+.mapa-caja{position:relative;min-height:400px}
+#mapa{display:block;width:100%;height:100%}
+.leyenda-altura{
+  position:absolute;left:12px;bottom:10px;
+  display:flex;align-items:center;gap:7px;
+  font-size:.72rem;color:var(--tinta-suave);
+  background:var(--panel);padding:4px 8px;border-radius:3px;
+}
+.rampa{display:flex;height:7px;width:84px;border-radius:2px;overflow:hidden}
+.rampa i{flex:1}
+
+.lectura{padding:22px 24px 24px;display:flex;flex-direction:column;gap:18px}
+
+/* ---------- interruptor de orden ---------- */
+.conmutador{display:flex;gap:1px;background:var(--linea);border:1px solid var(--linea);border-radius:3px;overflow:hidden}
+.conmutador button{
+  flex:1;appearance:none;border:0;cursor:pointer;
+  background:var(--panel);color:var(--tinta-media);
+  font-family:inherit;font-size:.82rem;font-weight:600;
+  padding:9px 6px;line-height:1.3;
+  transition:background .14s, color .14s;
+}
+.conmutador button:hover{background:var(--papel)}
+.conmutador button[aria-pressed="true"]{color:#fff}
+#btnDistancia[aria-pressed="true"]{background:var(--ruta-distancia)}
+#btnCombustible[aria-pressed="true"]{background:var(--ruta-combustible)}
+.conmutador button:focus-visible{outline:2px solid var(--tinta);outline-offset:-4px}
+
+/* ---------- cifras ---------- */
+.cifras{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cifra .rotulo{font-size:.74rem;color:var(--tinta-suave);display:block;margin-bottom:1px}
+.cifra .valor{font-size:1.72rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.cifra .unidad{font-size:.84rem;font-weight:400;color:var(--tinta-media);margin-left:3px}
+.cifra.litros .valor{color:var(--ruta-combustible)}
+
+.veredicto{
+  border-top:1px solid var(--linea-tenue);
+  border-bottom:1px solid var(--linea-tenue);
+  padding:13px 0;
+  font-size:.93rem;
+  color:var(--tinta-media);
+}
+.veredicto strong{color:var(--tinta);font-weight:700}
+
+/* ---------- perfil ---------- */
+.perfil-titulo{font-size:.82rem;color:var(--tinta-media);margin:0 0 6px;font-weight:600}
+#perfil{display:block;width:100%;height:auto}
+.pie-perfil{font-size:.76rem;color:var(--tinta-suave);margin:6px 0 0;line-height:1.45}
+
+/* ---------- selector ---------- */
+.selector{margin-top:34px}
+.selector h2{font-size:1.05rem;font-weight:700;margin:0 0 3px;letter-spacing:-.01em}
+.selector p{margin:0 0 14px;color:var(--tinta-media);font-size:.9rem;max-width:66ch}
+.barras{
+  display:flex;align-items:flex-end;gap:3px;
+  height:116px;padding:0;margin:0;list-style:none;
+  border-bottom:1px solid var(--linea);
+}
+.barras li{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.barras button{
+  display:block;width:100%;appearance:none;border:0;padding:0;cursor:pointer;
+  background:var(--ruta-distancia);opacity:.42;
+  border-radius:2px 2px 0 0;
+  transition:opacity .14s, background .14s;
+  min-height:2px;
+}
+.barras button:hover{opacity:.72}
+.barras button[aria-pressed="true"]{background:var(--ruta-combustible);opacity:1}
+.barras button:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
+.escala-barras{display:flex;justify-content:space-between;font-size:.74rem;color:var(--tinta-suave);margin-top:7px}
+
+/* ---------- cierre ---------- */
+.cierre{margin:46px 0 64px;display:grid;grid-template-columns:1.4fr 1fr;gap:36px;align-items:start}
+.cierre h2{font-size:1.05rem;font-weight:700;margin:0 0 8px;letter-spacing:-.01em}
+.cierre p{margin:0 0 11px;color:var(--tinta-media);font-size:.93rem;max-width:62ch}
+.cierre a{color:var(--ruta-combustible);text-decoration:underline;text-underline-offset:2px}
+.cierre a:hover{text-decoration-thickness:2px}
+.hechos{list-style:none;margin:0;padding:0;border-top:1px solid var(--linea-tenue)}
+.hechos li{
+  display:flex;justify-content:space-between;gap:14px;
+  padding:9px 0;border-bottom:1px solid var(--linea-tenue);
+  font-size:.88rem;
+}
+.hechos span:first-child{color:var(--tinta-media)}
+.hechos span:last-child{font-weight:700;text-align:right}
+
+.repositorio{
+  display:inline-flex;align-items:center;gap:9px;
+  margin-top:6px;padding:11px 17px;
+  background:var(--tinta);color:var(--papel);
+  text-decoration:none;border-radius:3px;
+  font-weight:600;font-size:.92rem;
+}
+.repositorio:hover{opacity:.88}
+.repositorio svg{flex:none}
+
+@media (max-width:860px){
+  .lamina{grid-template-columns:1fr}
+  .mapa-caja{min-height:330px}
+  .cierre{grid-template-columns:1fr;gap:26px}
+  header{padding:38px 0 20px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none !important;animation:none !important}
+}
+</style>
+</head>
+<body>
+
+<div class="envoltura">
+
+  <header>
+    <h1>Mismo recorrido, dos órdenes, distinto combustible</h1>
+    <p class="entrada">
+      Un camión recolector sale vacío y vuelve lleno. Lo que cuesta subir una cuesta
+      depende de cuánto peso lleva encima en ese momento, y eso depende del orden en
+      que recogió. <b>La distancia no cambia; el consumo sí.</b>
+      Acá están las 36 microrutas que medí con contenedores reales de Bogotá.
+    </p>
+  </header>
+
+  <section class="lamina">
+    <div class="mapa-caja">
+      <svg id="mapa" viewBox="0 0 620 560" role="img" aria-label="Mapa de los contenedores de seis localidades de Bogotá coloreados por altitud, con la ruta seleccionada trazada encima"></svg>
+      <div class="leyenda-altura">
+        <span>2.550 m</span>
+        <span class="rampa" aria-hidden="true"></span>
+        <span>2.950 m</span>
+      </div>
+    </div>
+
+    <div class="lectura">
+      <div class="conmutador" role="group" aria-label="Criterio de ordenamiento">
+        <button id="btnDistancia" type="button" aria-pressed="false">Orden por distancia</button>
+        <button id="btnCombustible" type="button" aria-pressed="true">Orden por combustible</button>
+      </div>
+
+      <div class="cifras">
+        <div class="cifra litros">
+          <span class="rotulo">Combustible</span>
+          <span class="valor" id="valLitros">—</span><span class="unidad">L</span>
+        </div>
+        <div class="cifra">
+          <span class="rotulo">Distancia</span>
+          <span class="valor" id="valKm">—</span><span class="unidad">km</span>
+        </div>
+      </div>
+
+      <p class="veredicto" id="veredicto"></p>
+
+      <div>
+        <p class="perfil-titulo">Altitud de cada parada, en orden de visita</p>
+        <svg id="perfil" viewBox="0 0 440 190" role="img" aria-label="Perfil de altitud de las paradas en orden de visita, comparando el orden por distancia y el orden por combustible"></svg>
+        <p class="pie-perfil" id="pieParada"></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="selector">
+    <h2>Las 36 microrutas</h2>
+    <p>Cada barra es una microruta, y su altura es lo que ahorró al reordenarla. Toque una para verla en el mapa.</p>
+    <ul class="barras" id="barras"></ul>
+    <div class="escala-barras">
+      <span id="escalaIzq"></span>
+      <span id="escalaDer"></span>
+    </div>
+  </section>
+
+  <section class="cierre">
+    <div>
+      <h2>Cómo se midió</h2>
+      <p>
+        Los contenedores salen del registro público de la UAESP y la altitud de cada
+        uno, del modelo de elevación SRTM. Se agruparon en microrutas según lo que
+        cabe en un camión, y cada una se resolvió dos veces con el mismo algoritmo
+        genético: una minimizando kilómetros y otra minimizando litros.
+      </p>
+      <p>
+        El modelo calcula energía de tracción, no la factura completa de combustible,
+        y las microrutas son agrupaciones por cercanía, no las rutas reales del
+        operador. Las seis limitaciones del método están escritas en el repositorio,
+        junto con un error que cometí a mitad de camino.
+      </p>
+      <a class="repositorio" href="https://github.com/SCRobledo/bogota-ruteo">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        Ver el código y los datos
+      </a>
+    </div>
+
+    <ul class="hechos" id="hechos"></ul>
+  </section>
+
+</div>
+
+<script src="datos.js"></script>
+<script>
+(function(){
+  "use strict";
+
+  var D = window.DATOS;
+  if (!D) return;
+
+  // ---------------------------------------------------------------------
+  // FORMATO
+  // ---------------------------------------------------------------------
+  function num(v, dec){
+    return v.toLocaleString('es-CO', {minimumFractionDigits:dec, maximumFractionDigits:dec});
+  }
+
+  // ---------------------------------------------------------------------
+  // PROYECCIÓN
+  // Equirectangular con corrección por el coseno de la latitud. Sobre un
+  // área de 30 km la distorsión es despreciable y evita toda dependencia
+  // de una librería de mapas.
+  // ---------------------------------------------------------------------
+  var todos = [];
+  D.microrutas.forEach(function(m){
+    m.paradas.forEach(function(p){ todos.push(p); });
+  });
+
+  var kx = Math.cos(4.6 * Math.PI / 180);
+  var VB = {w:620, h:560};
+
+  /**
+   * Arma una vista: el encuadre que lleva un conjunto de puntos geográficos
+   * al lienzo. Devuelve las funciones de proyección ya calibradas.
+   *
+   * Se recalcula el encuadre en vez de mover el viewBox del SVG porque así
+   * los grosores de línea y los radios de los puntos siguen expresados en
+   * las mismas unidades, sin importar cuánto se acerque el mapa.
+   */
+  function hacerVista(puntos, ancho, alto, margen){
+    var lat = puntos.map(function(p){return p.lat;});
+    var lon = puntos.map(function(p){return p.lon;});
+    var laMin = Math.min.apply(null, lat), laMax = Math.max.apply(null, lat);
+    var loMin = Math.min.apply(null, lon), loMax = Math.max.apply(null, lon);
+
+    // Un conjunto muy compacto necesita un mínimo de extensión para no
+    // quedar ampliado hasta lo absurdo.
+    var minGrado = 0.004;
+    if (laMax - laMin < minGrado){
+      var cLa = (laMax + laMin) / 2; laMin = cLa - minGrado/2; laMax = cLa + minGrado/2;
+    }
+    if (loMax - loMin < minGrado){
+      var cLo = (loMax + loMin) / 2; loMin = cLo - minGrado/2; loMax = cLo + minGrado/2;
+    }
+
+    var w = (loMax - loMin) * kx, h = laMax - laMin;
+    var esc = Math.min((ancho - 2*margen) / w, (alto - 2*margen) / h);
+    var dx = (ancho - w * esc) / 2, dy = (alto - h * esc) / 2;
+
+    return {
+      x: function(p){ return dx + (p.lon - loMin) * kx * esc; },
+      y: function(p){ return dy + (laMax - p.lat) * esc; }
+    };
+  }
+
+  var vistaCiudad = hacerVista(todos.concat([D.relleno]), VB.w, VB.h, 26);
+
+  /** Punto donde un segmento sale del lienzo, para rotular hacia dónde va. */
+  function corteBorde(x1, y1, x2, y2){
+    var t = 1;
+    if (x2 < 0) t = Math.min(t, (0 - x1) / (x2 - x1));
+    if (x2 > VB.w) t = Math.min(t, (VB.w - x1) / (x2 - x1));
+    if (y2 < 0) t = Math.min(t, (0 - y1) / (y2 - y1));
+    if (y2 > VB.h) t = Math.min(t, (VB.h - y1) / (y2 - y1));
+    t = Math.max(0, Math.min(1, t));
+    return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+  }
+
+  // ---------------------------------------------------------------------
+  // RAMPA DE ALTITUD
+  // ---------------------------------------------------------------------
+  var estilo = getComputedStyle(document.documentElement);
+  var RAMPA = ['--e1','--e2','--e3','--e4','--e5','--e6','--e7'].map(function(v){
+    return estilo.getPropertyValue(v).trim();
+  });
+  var altMin = Math.min.apply(null, todos.map(function(p){return p.alt;}));
+  var altMax = Math.max.apply(null, todos.map(function(p){return p.alt;}));
+
+  function colorAltura(a){
+    var t = (a - altMin) / (altMax - altMin);
+    var i = Math.min(RAMPA.length - 1, Math.max(0, Math.round(t * (RAMPA.length - 1))));
+    return RAMPA[i];
+  }
+
+  document.querySelector('.rampa').innerHTML =
+    RAMPA.map(function(c){ return '<i style="background:' + c + '"></i>'; }).join('');
+
+  // ---------------------------------------------------------------------
+  // ESTADO
+  // ---------------------------------------------------------------------
+  var SVG = 'http://www.w3.org/2000/svg';
+  var mapa = document.getElementById('mapa');
+  var perfil = document.getElementById('perfil');
+  var indice = 0;
+  var criterio = 'combustible';
+
+  function activa(){ return D.microrutas[indice]; }
+  function ordenActivo(m){
+    return criterio === 'combustible' ? m.ordenCombustible : m.ordenDistancia;
+  }
+
+  function el(tag, attrs){
+    var e = document.createElementNS(SVG, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+
+  // ---------------------------------------------------------------------
+  // MAPA
+  // ---------------------------------------------------------------------
+  var capaFondo = el('g', {});
+  var capaRuta = el('g', {});
+  mapa.appendChild(capaFondo);
+  mapa.appendChild(capaRuta);
+
+  // Localizador: la ciudad entera en pequeño, con un recuadro que indica
+  // qué pedazo está mostrando el mapa grande. Se dibuja una sola vez.
+  var INS = {x:488, y:428, lado:116};
+  var capaInset = el('g', {});
+  var vistaInset = hacerVista(todos.concat([D.relleno]), INS.lado, INS.lado, 8);
+  capaInset.appendChild(el('rect', {
+    x:INS.x, y:INS.y, width:INS.lado, height:INS.lado,
+    fill:'var(--panel)', stroke:'var(--linea)', 'stroke-width':'1', rx:'2', opacity:'.94'
+  }));
+  var gInset = el('g', {transform:'translate(' + INS.x + ',' + INS.y + ')'});
+  todos.forEach(function(p){
+    gInset.appendChild(el('circle', {
+      cx:vistaInset.x(p).toFixed(1), cy:vistaInset.y(p).toFixed(1),
+      r:.75, fill:'var(--tinta-suave)', opacity:'.55'
+    }));
+  });
+  var irx = vistaInset.x(D.relleno), iry = vistaInset.y(D.relleno);
+  gInset.appendChild(el('path', {
+    d:'M' + irx + ' ' + (iry-4.5) + 'L' + (irx+4) + ' ' + (iry+2.5) + 'L' + (irx-4) + ' ' + (iry+2.5) + 'Z',
+    fill:'var(--relleno)'
+  }));
+  var marco = el('rect', {
+    fill:'none', stroke:'var(--ruta-combustible)', 'stroke-width':'1.4'
+  });
+  gInset.appendChild(marco);
+  capaInset.appendChild(gInset);
+  mapa.appendChild(capaInset);
+
+  function pintarMapa(){
+    var m = activa(), orden = ordenActivo(m);
+    var color = criterio === 'combustible' ? 'var(--ruta-combustible)' : 'var(--ruta-distancia)';
+    var v = hacerVista(m.paradas, VB.w, VB.h, 52);
+
+    while (capaFondo.firstChild) capaFondo.removeChild(capaFondo.firstChild);
+    while (capaRuta.firstChild) capaRuta.removeChild(capaRuta.firstChild);
+
+    // Contenedores vecinos como contexto. Se descartan los que caen fuera
+    // del lienzo para no dibujar miles de puntos invisibles.
+    todos.forEach(function(p){
+      var x = v.x(p), y = v.y(p);
+      if (x < -10 || x > VB.w + 10 || y < -10 || y > VB.h + 10) return;
+      capaFondo.appendChild(el('circle', {
+        cx:x.toFixed(1), cy:y.toFixed(1), r:2.2,
+        fill:colorAltura(p.alt), opacity:'.42'
+      }));
+    });
+
+    // El recorrido se dibuja en dos partes. Los dos tramos de acarreo hacia
+    // el relleno van punteados y tenues: son los mismos en cualquier orden,
+    // así que no son lo que hay que mirar. El circuito de recolección, que
+    // es lo que el algoritmo reordena, va sólido y al frente.
+    var dx = v.x(D.relleno), dy = v.y(D.relleno);
+    var prim = m.paradas[orden[0]], ult = m.paradas[orden[orden.length - 1]];
+
+    [[dx, dy, v.x(prim), v.y(prim)], [v.x(ult), v.y(ult), dx, dy]].forEach(function(t){
+      capaRuta.appendChild(el('path', {
+        d:'M' + t[0].toFixed(1) + ' ' + t[1].toFixed(1) +
+          'L' + t[2].toFixed(1) + ' ' + t[3].toFixed(1),
+        fill:'none', stroke:color, 'stroke-width':'1.4',
+        'stroke-dasharray':'5 4', opacity:'.4'
+      }));
+    });
+
+    var linea = el('path', {
+      d:orden.map(function(i, k){
+        var p = m.paradas[i];
+        return (k ? 'L' : 'M') + v.x(p).toFixed(1) + ' ' + v.y(p).toFixed(1);
+      }).join(''),
+      fill:'none', stroke:color, 'stroke-width':'2.2',
+      'stroke-linejoin':'round', 'stroke-linecap':'round', opacity:'.92'
+    });
+    capaRuta.appendChild(linea);
+
+    // Un solo momento de movimiento: la ruta se traza al seleccionarla.
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      var largo = linea.getTotalLength();
+      linea.style.strokeDasharray = largo;
+      linea.style.strokeDashoffset = largo;
+      linea.getBoundingClientRect();
+      linea.style.transition = 'stroke-dashoffset .8s cubic-bezier(.4,0,.2,1)';
+      linea.style.strokeDashoffset = '0';
+    }
+
+    orden.forEach(function(i, k){
+      var p = m.paradas[i], ultima = k === orden.length - 1;
+      capaRuta.appendChild(el('circle', {
+        cx:v.x(p).toFixed(1), cy:v.y(p).toFixed(1), r:ultima ? 6 : 3.6,
+        fill:colorAltura(p.alt), stroke:color, 'stroke-width':ultima ? 2.6 : 1.5
+      }));
+    });
+
+    // Rótulo donde el acarreo sale del encuadre, para que se entienda que
+    // esas dos puntas no se pierden: van al relleno.
+    var corte = corteBorde(v.x(ult), v.y(ult), dx, dy);
+    var fuera = dx < 0 || dx > VB.w || dy < 0 || dy > VB.h;
+    if (fuera){
+      var alDerecha = corte[0] < VB.w * 0.6;
+      var rot = el('text', {
+        x:Math.max(12, Math.min(VB.w - 12, corte[0] + (alDerecha ? 11 : -11))).toFixed(1),
+        // Se mantiene lejos del borde inferior, donde vive la leyenda de
+        // altitud: en pantallas angostas el mapa se achata y se tocaban.
+        y:Math.max(20, Math.min(VB.h - 44, corte[1] - 9)).toFixed(1),
+        fill:'var(--tinta-media)', 'font-size':'12.5', 'font-weight':'600',
+        'font-family':'inherit', 'text-anchor':alDerecha ? 'start' : 'end'
+      });
+      rot.textContent = 'hacia Doña Juana';
+      capaRuta.appendChild(rot);
+    }
+
+    // El recuadro del localizador sigue al encuadre del mapa grande.
+    var lat = m.paradas.map(function(p){return p.lat;});
+    var lon = m.paradas.map(function(p){return p.lon;});
+    var esq1 = {lat:Math.max.apply(null, lat), lon:Math.min.apply(null, lon)};
+    var esq2 = {lat:Math.min.apply(null, lat), lon:Math.max.apply(null, lon)};
+    var ix = vistaInset.x(esq1), iy = vistaInset.y(esq1);
+    marco.setAttribute('x', (ix - 3).toFixed(1));
+    marco.setAttribute('y', (iy - 3).toFixed(1));
+    marco.setAttribute('width', Math.max(7, vistaInset.x(esq2) - ix + 6).toFixed(1));
+    marco.setAttribute('height', Math.max(7, vistaInset.y(esq2) - iy + 6).toFixed(1));
+  }
+
+  // ---------------------------------------------------------------------
+  // PERFIL DE ALTITUD
+  // ---------------------------------------------------------------------
+  function pintarPerfil(){
+    var m = activa();
+    while (perfil.firstChild) perfil.removeChild(perfil.firstChild);
+
+    var W = 440, H = 190, mi = {t:14, r:10, b:22, l:40};
+    var alturas = m.paradas.map(function(p){return p.alt;});
+    var lo = Math.min.apply(null, alturas);
+    var hi = Math.max(D.relleno.alt, Math.max.apply(null, alturas));
+    lo -= (hi - lo) * 0.08;
+
+    var n = m.paradas.length + 1;   // paradas más el regreso al relleno
+    function X(i){ return mi.l + i * (W - mi.l - mi.r) / n; }
+    function Y(a){ return mi.t + (hi - a) / (hi - lo) * (H - mi.t - mi.b); }
+
+    // Línea del relleno: el techo al que hay que subir con la carga completa.
+    var yRel = Y(D.relleno.alt);
+    perfil.appendChild(el('line', {
+      x1:mi.l, y1:yRel, x2:W - mi.r, y2:yRel,
+      stroke:'var(--linea)', 'stroke-width':'1', 'stroke-dasharray':'3 3'
+    }));
+    var rot = el('text', {
+      x:mi.l, y:yRel - 5, fill:'var(--tinta-suave)',
+      'font-size':'10.5', 'font-family':'inherit'
+    });
+    rot.textContent = 'Doña Juana 2.840 m';
+    perfil.appendChild(rot);
+
+    [lo, hi].forEach(function(a, k){
+      var t = el('text', {
+        x:mi.l - 6, y:Y(k ? hi : lo) + 3, fill:'var(--tinta-suave)',
+        'font-size':'10', 'text-anchor':'end', 'font-family':'inherit'
+      });
+      t.textContent = Math.round(a).toLocaleString('es-CO');
+      perfil.appendChild(t);
+    });
+
+    function trazo(orden, color, ancho, guiones, op){
+      var d = orden.map(function(i, k){
+        return (k ? 'L' : 'M') + X(k).toFixed(1) + ' ' + Y(m.paradas[i].alt).toFixed(1);
+      }).join('') + 'L' + X(n).toFixed(1) + ' ' + yRel.toFixed(1);
+
+      var a = {d:d, fill:'none', stroke:color, 'stroke-width':ancho,
+               'stroke-linejoin':'round', opacity:op};
+      if (guiones) a['stroke-dasharray'] = guiones;
+      perfil.appendChild(el('path', a));
+
+      var ult = orden[orden.length - 1];
+      perfil.appendChild(el('circle', {
+        cx:X(orden.length - 1).toFixed(1), cy:Y(m.paradas[ult].alt).toFixed(1),
+        r:3.4, fill:color
+      }));
+    }
+
+    var esComb = criterio === 'combustible';
+    trazo(m.ordenDistancia, 'var(--ruta-distancia)', esComb ? 1.3 : 2.1, '4 3', esComb ? .5 : 1);
+    trazo(m.ordenCombustible, 'var(--ruta-combustible)', esComb ? 2.1 : 1.3, null, esComb ? 1 : .5);
+
+    var ejeY = el('text', {
+      x:mi.l, y:H - 5, fill:'var(--tinta-suave)', 'font-size':'10', 'font-family':'inherit'
+    });
+    ejeY.textContent = 'salida';
+    perfil.appendChild(ejeY);
+    var ejeF = el('text', {
+      x:W - mi.r, y:H - 5, fill:'var(--tinta-suave)', 'font-size':'10',
+      'text-anchor':'end', 'font-family':'inherit'
+    });
+    ejeF.textContent = 'regreso al relleno';
+    perfil.appendChild(ejeF);
+  }
+
+  // ---------------------------------------------------------------------
+  // LECTURA
+  // ---------------------------------------------------------------------
+  function pintarLectura(){
+    var m = activa(), esComb = criterio === 'combustible';
+    document.getElementById('valLitros').textContent =
+      num(esComb ? m.litrosCombustible : m.litrosDistancia, 2);
+    document.getElementById('valKm').textContent =
+      num(esComb ? m.kmCombustible : m.km, 1);
+
+    var ultComb = m.paradas[m.ordenCombustible[m.ordenCombustible.length - 1]].alt;
+    var ultDist = m.paradas[m.ordenDistancia[m.ordenDistancia.length - 1]].alt;
+
+    var v = document.getElementById('veredicto');
+    if (m.ahorroPct > 0){
+      v.innerHTML = '<strong>' + m.nombre + '</strong> ahorra <strong>' +
+        num(m.ahorroPct, 2) + ' %</strong> de combustible al reordenarla, ' +
+        'recorriendo ' + num(Math.abs(m.kmCombustible - m.km), 1) + ' km ' +
+        (m.kmCombustible >= m.km ? 'más' : 'menos') + '.';
+    } else {
+      v.innerHTML = '<strong>' + m.nombre + '</strong> es la única de las 36 que no ' +
+        'mejora: reordenarla cuesta ' + num(Math.abs(m.ahorroPct), 2) + ' % más. ' +
+        'Está acá porque esconder el caso que falla sería hacer trampa.';
+    }
+
+    var dif = ultComb - ultDist;
+    var pie = document.getElementById('pieParada');
+    if (Math.abs(dif) < 0.5){
+      pie.textContent = 'Las dos rutas terminan a la misma altura, así que el ascenso ' +
+        'final al relleno cuesta lo mismo y la diferencia viene de las cuestas internas.';
+    } else if (dif > 0){
+      pie.textContent = 'La ruta por combustible termina ' + num(dif, 0) +
+        ' m más arriba, así que le queda menos ascenso al relleno con la carga completa.';
+    } else {
+      pie.textContent = 'Acá la ruta por combustible termina ' + num(-dif, 0) +
+        ' m más abajo y aun así gasta menos: el ahorro vino de las cuestas internas.';
+    }
+
+    document.querySelectorAll('.barras button').forEach(function(b, i){
+      b.setAttribute('aria-pressed', i === indice ? 'true' : 'false');
+    });
+  }
+
+  function pintar(){ pintarMapa(); pintarPerfil(); pintarLectura(); }
+
+  // ---------------------------------------------------------------------
+  // SELECTOR
+  // ---------------------------------------------------------------------
+  var barras = document.getElementById('barras');
+  var maxAhorro = Math.max.apply(null, D.microrutas.map(function(m){return m.ahorroPct;}));
+
+  D.microrutas.forEach(function(m, i){
+    var li = document.createElement('li');
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.style.height = Math.max(2, (Math.max(m.ahorroPct, 0) / maxAhorro) * 100) + '%';
+    b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+    b.setAttribute('aria-label', m.nombre + ', ahorro ' + num(m.ahorroPct, 2) + ' por ciento');
+    b.title = m.nombre + ' — ' + num(m.ahorroPct, 2) + ' %';
+    b.addEventListener('click', function(){ indice = i; pintar(); });
+    li.appendChild(b);
+    barras.appendChild(li);
+  });
+
+  document.getElementById('escalaIzq').textContent =
+    'mayor ahorro: ' + num(maxAhorro, 1) + ' %';
+  document.getElementById('escalaDer').textContent =
+    'menor: ' + num(D.microrutas[D.microrutas.length - 1].ahorroPct, 2) + ' %';
+
+  // ---------------------------------------------------------------------
+  // CONMUTADOR
+  // ---------------------------------------------------------------------
+  function fijarCriterio(c){
+    criterio = c;
+    document.getElementById('btnDistancia')
+      .setAttribute('aria-pressed', c === 'distancia' ? 'true' : 'false');
+    document.getElementById('btnCombustible')
+      .setAttribute('aria-pressed', c === 'combustible' ? 'true' : 'false');
+    pintar();
+  }
+  document.getElementById('btnDistancia')
+    .addEventListener('click', function(){ fijarCriterio('distancia'); });
+  document.getElementById('btnCombustible')
+    .addEventListener('click', function(){ fijarCriterio('combustible'); });
+
+  // ---------------------------------------------------------------------
+  // HECHOS
+  // ---------------------------------------------------------------------
+  var R = D.resumen;
+  var hechos = [
+    ['Microrutas analizadas', R.microrutas],
+    ['Contenedores reales', R.contenedores.toLocaleString('es-CO')],
+    ['Localidades', R.localidades],
+    ['Ahorro medio', num(R.ahorroMedio, 2) + ' %'],
+    ['Intervalo de confianza 95 %', num(R.ic95[0], 2) + ' – ' + num(R.ic95[1], 2) + ' %'],
+    ['Microrutas que mejoran', R.positivos + ' de ' + R.total],
+    ['Con más de ' + R.corteDesnivel + ' m de desnivel', num(R.tercioAlto, 2) + ' %'],
+    ['Las más planas', num(R.tercioBajo, 2) + ' %']
+  ];
+  document.getElementById('hechos').innerHTML = hechos.map(function(f){
+    return '<li><span>' + f[0] + '</span><span>' + f[1] + '</span></li>';
+  }).join('');
+
+  pintar();
+})();
+</script>
+</body>
+</html>
