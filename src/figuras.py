@@ -25,6 +25,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 from matplotlib.lines import Line2D
 
 from datos import DONA_JUANA, cargar_contenedores
@@ -49,6 +50,32 @@ RAMPA_AZUL = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf",
               "#184f95", "#0d366b"]
 
 
+def es(valor: float, decimales: int | None = None) -> str:
+    """Formatea un número con la convención española: coma decimal, punto de miles.
+
+    Matplotlib escribe «1116» y «2.23» porque usa la convención inglesa. El
+    README y el demo web escriben «1.116» y «2,23». Que las figuras usen otra
+    convención se nota de inmediato en una lectura atenta, y estas figuras son
+    lo primero que ve quien llega al proyecto.
+
+    No se usa el módulo `locale` porque exige que el sistema tenga instalada
+    la configuración regional española, lo que no se puede dar por sentado en
+    la máquina de otra persona ni en un servidor de integración continua.
+    """
+    if decimales is None:
+        decimales = 0 if float(valor).is_integer() else 2
+
+    texto = f"{valor:,.{decimales}f}"
+    # Se intercambian los separadores usando un carácter puente para no
+    # pisar el resultado a medio camino.
+    return texto.replace(",", "\x00").replace(".", ",").replace("\x00", ".")
+
+
+def _formateador_es(valor, _posicion=None) -> str:
+    """Versión de `es` para las marcas de los ejes de matplotlib."""
+    return es(valor)
+
+
 def _preparar(ax) -> None:
     """Deja los ejes recesivos: la tinta es para los datos, no para el marco."""
     ax.set_facecolor(SUPERFICIE)
@@ -60,6 +87,10 @@ def _preparar(ax) -> None:
     ax.tick_params(colors=TINTA_SUAVE, labelsize=9, length=3, width=0.8)
     ax.grid(axis="y", color=GRIS_TENUE, linewidth=0.6, alpha=0.7)
     ax.set_axisbelow(True)
+
+    formato = matplotlib.ticker.FuncFormatter(_formateador_es)
+    ax.xaxis.set_major_formatter(formato)
+    ax.yaxis.set_major_formatter(formato)
 
 
 def _titular(ax, titulo: str, subtitulo: str) -> None:
@@ -111,17 +142,17 @@ def figura_distribucion(datos: dict) -> None:
     ax.scatter(x, ahorros, s=46, c=colores, edgecolors=SUPERFICIE,
                linewidths=1.4, zorder=4)
 
-    ax.text(0.5, res["media"], f" media {res['media']:.2f} %",
+    ax.text(0.5, res["media"], f" media {es(res['media'], 2)} %",
             transform=ax.get_yaxis_transform(), color=AZUL, fontsize=10,
             fontweight="bold", va="bottom", ha="left")
-    ax.text(0.5, res["ic95"][1], f" IC 95 %  {res['ic95'][0]:.2f} – {res['ic95'][1]:.2f} %",
+    ax.text(0.5, res["ic95"][1], f" IC 95 %  {es(res['ic95'][0], 2)} – {es(res['ic95'][1], 2)} %",
             transform=ax.get_yaxis_transform(), color=TINTA_SUAVE, fontsize=9,
             va="bottom", ha="left")
 
     # La etiqueta del peor caso va por debajo del eje cero, donde no hay
     # puntos, con una guía fina hasta su observación.
     peor = filas[0]
-    ax.annotate(f"{peor['microruta']}: {peor['ahorro_pct_total']:+.2f} %",
+    ax.annotate(f"{peor['microruta']}: {es(peor['ahorro_pct_total'], 2)} %",
                 xy=(0, ahorros[0]), xytext=(18, -34),
                 textcoords="offset points", color=NARANJA, fontsize=9,
                 arrowprops=dict(arrowstyle="-", color=NARANJA, linewidth=0.9,
@@ -129,9 +160,9 @@ def figura_distribucion(datos: dict) -> None:
 
     _titular(ax,
              "Ahorro de combustible al optimizar por consumo en vez de por distancia",
-             f"{len(ahorros)} microrutas · "
-             f"{datos['configuracion']['contenedores_analizados']} contenedores "
-             f"reales · 6 localidades de Bogotá")
+             f"{len(ahorros)} microrutas, "
+             f"{es(datos['configuracion']['contenedores_analizados'])} contenedores "
+             f"reales, 6 localidades de Bogotá")
     ax.set_xlabel("microrutas, ordenadas por ahorro", color=TINTA_SUAVE, fontsize=10)
     ax.set_ylabel("ahorro de combustible (%)", color=TINTA_SUAVE, fontsize=10)
     ax.set_xticks([])
@@ -139,7 +170,7 @@ def figura_distribucion(datos: dict) -> None:
     s = datos["resultado"]["prueba_de_signos"]
     ax.text(0.5, -0.13,
             f"{s['positivos']} de {s['positivos'] + s['negativos']} microrutas mejoran "
-            f"(prueba de signos, p = {s['p_valor']:.1e})",
+            f"(prueba de signos, p = {es(s['p_valor'] * 1e8, 1)}e-08)",
             transform=ax.transAxes, ha="center", color=TINTA_SUAVE, fontsize=9.5)
 
     ax.legend(handles=[
@@ -190,7 +221,7 @@ def figura_desglose(datos: dict) -> None:
                 edgecolor=SUPERFICIE, linewidth=2)
         pct = 100 * medias[t] / total
         ax.text(medias[t] + total * 0.012, yi,
-                f"{medias[t]:.2f} L   ({pct:.0f} %)",
+                f"{es(medias[t], 2)} L   ({es(pct, 0)} %)",
                 va="center", color=TINTA, fontsize=9.5)
 
     ax.set_yticks(y)
@@ -200,8 +231,8 @@ def figura_desglose(datos: dict) -> None:
 
     optimizable = 100 * sum(medias[t] for t in depende_del_orden) / total
     _titular(ax, "De qué está hecho el consumo de una microruta",
-             f"promedio de {n} microrutas · {total:.2f} L modelados por microruta · "
-             f"solo el {optimizable:.0f} % puede cambiar al reordenar")
+             f"promedio de {n} microrutas, {es(total, 2)} L modelados por microruta, "
+             f"solo el {es(optimizable, 0)} % puede cambiar al reordenar")
     ax.set_xlabel("litros de diésel (energía de tracción y ralentí de servicio)",
                   color=TINTA_SUAVE, fontsize=10)
 
@@ -240,6 +271,11 @@ def figura_predictor(datos: dict) -> None:
     fig, ax = plt.subplots(figsize=(9, 5.4))
     _preparar(ax)
     ax.set_xscale("log")
+    # En escala logarítmica matplotlib rotula con potencias de diez, que acá
+    # no significan nada: lo legible son los metros de desnivel.
+    ax.set_xticks([2, 5, 10, 25, 50, 100, 200, 400])
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(_formateador_es))
+    ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
 
     ax.scatter(x, y, s=54, c=AZUL, alpha=0.8, edgecolors=SUPERFICIE,
                linewidths=1.4, zorder=4)
@@ -250,11 +286,11 @@ def figura_predictor(datos: dict) -> None:
     ax.hlines(alto["ahorro_medio_pct"], alto["desnivel_minimo_m"], max(x),
               color=NARANJA, linewidth=2.5, zorder=5)
 
-    ax.annotate(f"tercio de menor desnivel: {bajo['ahorro_medio_pct']:.2f} %",
+    ax.annotate(f"menor desnivel: {es(bajo['ahorro_medio_pct'], 2)} %",
                 xy=(min(x), bajo["ahorro_medio_pct"]),
                 xytext=(0, 10), textcoords="offset points", ha="left",
                 color=NARANJA, fontsize=9.5, fontweight="bold")
-    ax.annotate(f"tercio de mayor desnivel: {alto['ahorro_medio_pct']:.2f} %",
+    ax.annotate(f"mayor desnivel: {es(alto['ahorro_medio_pct'], 2)} %",
                 xy=(max(x), alto["ahorro_medio_pct"]),
                 xytext=(0, 12), textcoords="offset points", ha="right",
                 color=NARANJA, fontsize=9.5, fontweight="bold")
@@ -271,15 +307,15 @@ def figura_predictor(datos: dict) -> None:
                                 linewidth=0.9, shrinkA=0, shrinkB=6))
 
     _titular(ax, "El desnivel de la microruta sí predice dónde vale la pena",
-             f"Spearman ρ = {corr['spearman_r']:+.3f} (p = {corr['spearman_p']:.1e}) · "
+             f"Spearman \u03c1 = {es(corr['spearman_r'], 3)}, p = {es(corr['spearman_p'] * 1e6, 1)}e-06, "
              f"único predictor de {mc['pruebas_realizadas']} que sobrevive "
-             f"Bonferroni (p < {mc['umbral_bonferroni']:.4f})")
+             f"Bonferroni (p < {es(mc['umbral_bonferroni'], 4)})")
     ax.set_xlabel("desnivel entre el contenedor más bajo y el más alto, "
                   "escala logarítmica (m)", color=TINTA_SUAVE, fontsize=10)
     ax.set_ylabel("ahorro de combustible (%)", color=TINTA_SUAVE, fontsize=10)
 
     ax.text(0.015, 0.96,
-            f"Pearson r = {corr['pearson_r']:+.3f} (p = {corr['pearson_p']:.3f}) "
+            f"Pearson r = {es(corr['pearson_r'], 3)} (p = {es(corr['pearson_p'], 3)}) "
             f"no habría sobrevivido:\nmide relación lineal, y esta relación "
             f"es monótona pero no lineal.",
             transform=ax.transAxes, ha="left", va="top",
@@ -323,8 +359,8 @@ def figura_topografia(localidades: list[str]) -> None:
 
     ax.scatter([DONA_JUANA.lon], [DONA_JUANA.lat], s=190, marker="*",
                color=NARANJA, edgecolors=SUPERFICIE, linewidths=1.6, zorder=5)
-    ax.annotate(f"Relleno Doña Juana · {DONA_JUANA.alt_m:.0f} m\n"
-                f"por encima del {pct_debajo:.1f} % de los contenedores",
+    ax.annotate(f"Relleno Doña Juana, {es(DONA_JUANA.alt_m)} m\n"
+                f"por encima del {es(pct_debajo, 1)} % de los contenedores",
                 xy=(DONA_JUANA.lon, DONA_JUANA.lat), xytext=(14, -4),
                 textcoords="offset points", color=TINTA, fontsize=9,
                 fontweight="bold")
@@ -335,8 +371,8 @@ def figura_topografia(localidades: list[str]) -> None:
     barra.outline.set_visible(False)
 
     _titular(ax, "El camión sube cargado en casi todos los viajes de disposición",
-             f"{len(puntos)} contenedores del registro de la UAESP · "
-             f"altitudes entre {min(alt):.0f} y {max(alt):.0f} m · "
+             f"{es(len(puntos))} contenedores del registro de la UAESP, "
+             f"altitudes entre {es(min(alt))} y {es(max(alt))} m, "
              f"{len(alt) - debajo} por encima del relleno, todos en los cerros "
              f"orientales")
     ax.set_xlabel("longitud", color=TINTA_SUAVE, fontsize=10)
